@@ -129,7 +129,7 @@ func TestWarmup_UntrustedStateRecordsNotRead(t *testing.T) {
 	writeFiles(t, filepath.Join(home, ".local", "state", "gym"), map[string]string{"installed-global.json": fmt.Sprintf(
 		`{"skills":[{"name":"gl","version":"1","install_path":%q},{"name":"gevil","version":"1","install_path":%q}]}`, ghome, gout)})
 
-	code, out, errs := runGym(t, proj, "warmup", "--format", "json")
+	code, out, errs := runGym(t, proj, "warmup", "--encoding", "json")
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, errs)
 	}

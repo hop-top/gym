@@ -469,19 +469,21 @@ func (a *App) warmupCobra() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "warmup",
 		Short: "Generate lightweight skill metadata for agents",
-		Long:  "Generate skill manifests for progressive disclosure (context-efficient agent startup)",
-		Args:  cobra.NoArgs,
+		Long: "Generate skill manifests for progressive disclosure (context-efficient agent startup).\n\n" +
+			"--encoding picks the artifact. The artifact is raw output, like a generated script:\n" +
+			"it goes to stdout unchanged under any global --format, including json and yaml.",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			format, _ := cmd.Flags().GetString("format")
+			encoding, _ := cmd.Flags().GetString("encoding")
 			scope, _ := cmd.Flags().GetString("scope")
 			out, _ := cmd.Flags().GetString("output")
 			noInherit, _ := cmd.Flags().GetBool("no-inherit")
-			return a.runWarmup(format, scope, out, noInherit)
+			return a.runWarmup(encoding, scope, out, noInherit)
 		},
 	}
 	addDirFlag(c)
 	c.Flags().Bool("no-inherit", false, "only the nearest folder scope, not its ancestors")
-	c.Flags().String("format", "xml", "output format: xml, json, agents-md")
+	c.Flags().String("encoding", "xml", "artifact encoding: xml, json, agents-md")
 	c.Flags().String("scope", "all", "skill scope: all, global, project")
 	c.Flags().StringP("output", "o", "", "output file (default: stdout)")
 	return c

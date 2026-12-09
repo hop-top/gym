@@ -66,8 +66,8 @@ Checks are static. They do not observe what a skill does at runtime.
 
 ## Tell an agent what is installed
 
-`gym warmup` prints name + description of each skill (`xml` by default, `--format json`,
-`--format agents-md`; `-o FILE` writes it). It covers the whole chain, global scope
+`gym warmup` prints name + description of each skill (`xml` by default, `--encoding json`,
+`--encoding agents-md`; `-o FILE` writes it). It covers the whole chain, global scope
 included; `--no-inherit` keeps the nearest scope only. For rows with paths and versions:
 `gym list --effective --format json`.
 

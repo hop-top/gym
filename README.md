@@ -64,7 +64,7 @@ make build        # go build -o gym ./cmd/gym
 gym coach hire owner/repo       # add a registry source (a skills.json); refreshes the index
 gym learn acme-auth             # install into ./.gym/skills, record in ./.gym/lock.json
 gym list                        # skills installed in this scope
-gym warmup --format agents-md   # name + description of each skill, for agent startup
+gym warmup --encoding agents-md   # name + description of each skill, for agent startup
 gym train                       # upgrade
 gym unlearn acme-auth           # remove
 ```
@@ -125,7 +125,7 @@ cp -r skills/gym-cli ~/.claude/skills/
 | `update` | | Refresh the local registry index |
 | `coach hire`, `coach list`, `coach dismiss` | | Manage registry sources |
 | `paths`, `paths add` | | List or add install paths |
-| `warmup` | | Skill metadata as `xml`, `json` or `agents-md` |
+| `warmup` | | Skill metadata; `--encoding xml\|json\|agents-md` |
 | `guard list`, `guard test`, `guard approve`, `guard revoke` | | Policies, dry-run, operator approvals |
 | `digest <dir or archive>` | | Print the content digest; `--files` adds the listing |
 | `serve` | | Serve the merged index over HTTP |
@@ -150,7 +150,7 @@ Flags: `gym <command> --help`. Every global flag: `gym --help-all`.
 
 Also: `--format`, `--quiet`, `--no-color`, `--no-hints`, `-V`. Under `--help-all`: `--cols`,
 `-C`, `--progress-format` and more. `--format json` or `yaml` makes every command except
-`warmup`, `digest` and `cheat` write one document to stdout; see
+`digest`, `cheat` and `warmup` (raw artifact, `--encoding xml|json|agents-md`) write one document to stdout; see
 [Output formats](docs/user.md#output-formats).
 
 ## How it works
@@ -255,8 +255,8 @@ description at startup, full skill content on demand.
 
 ```bash
 gym warmup                                  # <available_skills> XML
-gym warmup --format agents-md -o AGENTS.md
-gym warmup --format json --scope project
+gym warmup --encoding agents-md -o AGENTS.md
+gym warmup --encoding json --scope project
 ```
 
 ### Serving a registry
