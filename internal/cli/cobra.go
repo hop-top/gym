@@ -95,6 +95,7 @@ func (a *App) newKitRoot() *kitcli.Root {
 	a.theme = root.Theme
 
 	cmd.PersistentPreRunE = func(c *cobra.Command, _ []string) error {
+		a.run = runCtx{cmd: c, v: root.Viper}
 		if err := a.applyDirFlag(c); err != nil {
 			return err
 		}

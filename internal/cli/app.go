@@ -83,6 +83,9 @@ type App struct {
 	// scopeDir is the --dir folder of the running command, "" when unset
 	// (see applyDirFlag).
 	scopeDir string
+
+	// run is the command being run, for the renderer (see docFormat).
+	run runCtx
 }
 
 func NewApp(stdout, stderr io.Writer, cwd string) *App {
@@ -257,6 +260,20 @@ func (a *App) runPathsList() error {
 	if err != nil {
 		return err
 	}
+	if a.docFormat() != "" {
+		home := os.Getenv("HOME")
+		doc := pathsDoc{Configured: []pathRow{}, Detected: []pathRow{}, Known: []pathRow{}}
+		for _, p := range rt.Config.InstallPaths {
+			doc.Configured = append(doc.Configured, pathRow{p.Name, p.Scope, p.Path})
+		}
+		for _, p := range ide.DetectExistingGlobalPaths(home) {
+			doc.Detected = append(doc.Detected, pathRow{p.Name, p.Scope, p.Path})
+		}
+		for _, p := range ide.StandardGlobalPathCandidates(home) {
+			doc.Known = append(doc.Known, pathRow{p.Name, p.Scope, p.Path})
+		}
+		return a.emitDoc(doc)
+	}
 	if len(rt.Config.InstallPaths) > 0 {
 		a.printlnf("configured install paths:")
 		for _, p := range rt.Config.InstallPaths {
@@ -352,4 +369,19 @@ func (a *App) runPathsAdd(scope, pathVal, name, target string, dry *dryRun) erro
 	a.printlnf("added install path %s [%s] -> %s", name, scope, pathVal)
 	a.printlnf("updated config: %s", cfgPath)
 	return nil
+}
+
+// pathRow is one install path of `gym paths`.
+type pathRow struct {
+	Name  string `json:"name" yaml:"name" table:"name"`
+	Scope string `json:"scope" yaml:"scope" table:"scope"`
+	Path  string `json:"path" yaml:"path" table:"path"`
+}
+
+// pathsDoc is `gym paths` as a document: the configured install paths,
+// those detected on disk, and the standard global options.
+type pathsDoc struct {
+	Configured []pathRow `json:"configured" yaml:"configured"`
+	Detected   []pathRow `json:"detected" yaml:"detected"`
+	Known      []pathRow `json:"known" yaml:"known"`
 }
