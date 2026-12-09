@@ -84,8 +84,10 @@ type App struct {
 	// (see applyDirFlag).
 	scopeDir string
 
-	// run is the command being run, for the renderer (see docFormat).
-	run runCtx
+	// run is the command being run, for the renderer; sink collects the
+	// result of a write verb under a structured --format (see withDoc).
+	run  runCtx
+	sink *docSink
 }
 
 func NewApp(stdout, stderr io.Writer, cwd string) *App {
@@ -216,6 +218,14 @@ func (a *App) runUpdateCtx(ctx context.Context) error {
 	}
 	emitOK(ctx, "save", "registry")
 
+	doc := updateDoc{Action: "updated", Skills: len(newIdx.Skills), NewSkills: []updateNew{}, Upgrades: []updateUpgrade{}}
+	for _, ns := range report.NewSkills {
+		doc.NewSkills = append(doc.NewSkills, updateNew{ns.Name, ns.Version, ns.Repository, ns.OriginURL})
+	}
+	for _, up := range report.Upgrades {
+		doc.Upgrades = append(doc.Upgrades, updateUpgrade{up.Name, up.From, up.To})
+	}
+	a.setDoc(doc)
 	a.printlnf("updated registry: %d skills (%d new, %d upgrades)", len(newIdx.Skills), len(report.NewSkills), len(report.Upgrades))
 	for _, ns := range report.NewSkills {
 		a.printlnf("  new: %s %s (%s from %s)", ns.Name, ns.Version, ns.Repository, ns.OriginURL)
@@ -319,14 +329,17 @@ func (a *App) runPathsAdd(scope, pathVal, name, target string, dry *dryRun) erro
 		return err
 	}
 	if pathVal == "" {
+		choices := pathChoices{Choices: []string{}}
 		if scope == "global" {
 			home := os.Getenv("HOME")
 			a.printlnf("choose one of these detected/known global paths with --path:")
 			for _, p := range ide.DetectExistingGlobalPaths(home) {
 				a.printlnf("  - %s", p.Path)
+				choices.Choices = append(choices.Choices, p.Path)
 			}
 			for _, p := range ide.StandardGlobalPathCandidates(home) {
 				a.printlnf("  - %s", p.Path)
+				choices.Choices = append(choices.Choices, p.Path)
 			}
 		} else {
 			root := rt.ProjectRoot
@@ -336,8 +349,10 @@ func (a *App) runPathsAdd(scope, pathVal, name, target string, dry *dryRun) erro
 			a.printlnf("choose one of these standard project paths with --path:")
 			for _, p := range ide.StandardProjectPathCandidates(root) {
 				a.printlnf("  - %s", p.Path)
+				choices.Choices = append(choices.Choices, p.Path)
 			}
 		}
+		a.setDoc(choices)
 		return nil
 	}
 	if target == "" {
@@ -366,6 +381,7 @@ func (a *App) runPathsAdd(scope, pathVal, name, target string, dry *dryRun) erro
 	if err != nil {
 		return err
 	}
+	a.setDoc(pathAddDoc{Name: name, Scope: scope, Path: pathVal, Config: cfgPath, Action: "added"})
 	a.printlnf("added install path %s [%s] -> %s", name, scope, pathVal)
 	a.printlnf("updated config: %s", cfgPath)
 	return nil
@@ -384,4 +400,42 @@ type pathsDoc struct {
 	Configured []pathRow `json:"configured" yaml:"configured"`
 	Detected   []pathRow `json:"detected" yaml:"detected"`
 	Known      []pathRow `json:"known" yaml:"known"`
+}
+
+// updateNew is a skill the registry refresh found.
+type updateNew struct {
+	Name       string `json:"name" yaml:"name" table:"name"`
+	Version    string `json:"version" yaml:"version" table:"version"`
+	Repository string `json:"repository" yaml:"repository" table:"repository"`
+	OriginURL  string `json:"origin_url" yaml:"origin_url" table:"origin_url"`
+}
+
+// updateUpgrade is an installed-skill upgrade the refresh made available.
+type updateUpgrade struct {
+	Name string `json:"name" yaml:"name" table:"name"`
+	From string `json:"from" yaml:"from" table:"from"`
+	To   string `json:"to" yaml:"to" table:"to"`
+}
+
+// updateDoc is the result of `gym update`.
+type updateDoc struct {
+	Action    string          `json:"action" yaml:"action"`
+	Skills    int             `json:"skills" yaml:"skills"`
+	NewSkills []updateNew     `json:"new_skills" yaml:"new_skills"`
+	Upgrades  []updateUpgrade `json:"upgrades" yaml:"upgrades"`
+}
+
+// pathAddDoc is the result of `paths add`: the path in the fields of a
+// pathRow, the config it was written to, and what was done.
+type pathAddDoc struct {
+	Name   string `json:"name" yaml:"name"`
+	Scope  string `json:"scope" yaml:"scope"`
+	Path   string `json:"path" yaml:"path"`
+	Config string `json:"config" yaml:"config"`
+	Action string `json:"action" yaml:"action"`
+}
+
+// pathChoices is `paths add` without --path: the paths it suggests.
+type pathChoices struct {
+	Choices []string `json:"choices" yaml:"choices"`
 }

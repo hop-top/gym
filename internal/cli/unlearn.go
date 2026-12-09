@@ -71,7 +71,7 @@ func (a *App) unlearnCobra() *cobra.Command {
 			o.IgnoreMissing, _ = cmd.Flags().GetBool("ignore-missing")
 			o.KeepLock, _ = cmd.Flags().GetBool("keep-lock")
 			o.Patterns = args
-			return a.runUnlearnCtx(cmd.Context(), o)
+			return a.withDoc(cmd, true, func() error { return a.runUnlearnCtx(cmd.Context(), o) })
 		},
 	}
 	c.Flags().BoolP("global", "g", false, "remove from global scope (default: CWD/.gym)")
@@ -173,6 +173,11 @@ func (a *App) runUnlearnCtx(ctx context.Context, o unlearnOptions) error {
 		all, res = a.unlearnSkill(ctx, rm, g, all, scope, root)
 		for _, p := range res.Removed {
 			a.printlnf("removed %s %s", g.name, p)
+			for _, r := range g.recs {
+				if r.InstallPath == p {
+					a.record(newSkillResult(r, scope, root, "removed"))
+				}
+			}
 		}
 		for _, f := range res.Failures {
 			errs = append(errs, f.Err)

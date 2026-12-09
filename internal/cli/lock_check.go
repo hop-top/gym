@@ -207,6 +207,7 @@ func (a *App) learnRestore(ctx context.Context, o learnOpts, ls learnScope) erro
 		emitOK(ctx, "install", e.Name)
 		for _, installed := range set {
 			a.printlnf("installed %s %s -> %s", installed.Name, installed.Version, installed.InstallPath)
+			a.record(newSkillResult(installed, ls.scope, ls.root, "installed"))
 			if ls.scope == "global" {
 				globalSkills = state.Upsert(globalSkills, installed)
 			} else {

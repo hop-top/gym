@@ -222,7 +222,7 @@ func (a *App) updateCobra() *cobra.Command {
 			if d := newDryRun(cmd); d != nil {
 				return a.planUpdate(d)
 			}
-			return a.runUpdateCtx(cmd.Context())
+			return a.withDoc(cmd, false, func() error { return a.runUpdateCtx(cmd.Context()) })
 		},
 	}
 }
@@ -246,7 +246,9 @@ func (a *App) learnCobra(vp *viper.Viper) *cobra.Command {
 			if !cmd.Flags().Changed("agent") {
 				agents = vp.GetStringSlice("learn.agents")
 			}
-			return a.runLearnOpts(cmd.Context(), learnFlags(cmd, toGlobal, pathHint, agents, args))
+			return a.withDoc(cmd, true, func() error {
+				return a.runLearnOpts(cmd.Context(), learnFlags(cmd, toGlobal, pathHint, agents, args))
+			})
 		},
 	}
 	addDirFlag(c)
@@ -274,7 +276,9 @@ func (a *App) trainCobra(vp *viper.Viper) *cobra.Command {
 			recursive, _ := cmd.Flags().GetBool("recursive")
 			depth, _ := cmd.Flags().GetInt("depth")
 			frozen, _ := cmd.Flags().GetBool("frozen")
-			return a.runTrainOpts(cmd.Context(), trainOpts{NoGlobal: noGlobal, Patterns: args, Recursive: recursive, Depth: depth, Frozen: frozen, Dry: newDryRun(cmd)})
+			return a.withDoc(cmd, true, func() error {
+				return a.runTrainOpts(cmd.Context(), trainOpts{NoGlobal: noGlobal, Patterns: args, Recursive: recursive, Depth: depth, Frozen: frozen, Dry: newDryRun(cmd)})
+			})
 		},
 	}
 	addDirFlag(c)
@@ -328,16 +332,18 @@ func (a *App) coachCobra() *cobra.Command {
 					global = prompts.Global
 				}
 			}
-			return a.runCoachHire(cmd.Context(), coachHireOptions{
-				Global:      global,
-				Name:        name,
-				Curated:     curated,
-				NoUpdate:    noUpdate,
-				Force:       force,
-				GateTimeout: gateTimeout,
-				Insecure:    insecure,
-				Dry:         newDryRun(cmd),
-			}, ref)
+			return a.withDoc(cmd, false, func() error {
+				return a.runCoachHire(cmd.Context(), coachHireOptions{
+					Global:      global,
+					Name:        name,
+					Curated:     curated,
+					NoUpdate:    noUpdate,
+					Force:       force,
+					GateTimeout: gateTimeout,
+					Insecure:    insecure,
+					Dry:         newDryRun(cmd),
+				}, ref)
+			})
 		},
 	}
 	hire.Flags().BoolP("global", "g", false, "write to global (user) config")
@@ -362,7 +368,7 @@ func (a *App) coachCobra() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			global, _ := cmd.Flags().GetBool("global")
 			noUpdate, _ := cmd.Flags().GetBool("no-update")
-			return a.runCoachDismiss(global, noUpdate, args[0], newDryRun(cmd))
+			return a.withDoc(cmd, false, func() error { return a.runCoachDismiss(global, noUpdate, args[0], newDryRun(cmd)) })
 		},
 	}
 	dismiss.Flags().BoolP("global", "g", false, "dismiss from global (user) config")
@@ -387,7 +393,7 @@ func (a *App) pathsCobra() *cobra.Command {
 			pathVal, _ := cmd.Flags().GetString("path")
 			target, _ := cmd.Flags().GetString("target")
 			name, _ := cmd.Flags().GetString("name")
-			return a.runPathsAdd(scope, pathVal, name, target, newDryRun(cmd))
+			return a.withDoc(cmd, false, func() error { return a.runPathsAdd(scope, pathVal, name, target, newDryRun(cmd)) })
 		},
 	}
 	add.Flags().String("name", "", "path alias name")

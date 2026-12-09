@@ -49,6 +49,12 @@ Unlearn:
 - removes the skill's lock entry last; `--keep-lock` leaves it
 - aliases: `uninstall`, `remove`, `rm`
 
+Output:
+- `--format json|yaml` on any command but `warmup`, `digest`, `cheat`: stdout holds one document, prose and progress go to stderr
+- reads: `version` (object), `paths` (`configured`, `detected`, `known`), `list` and `coach list` (arrays), `guard list` (array), `guard test` (`verdict`, `findings`, `facts`), `list --check` (`scope`, `lock`, `ok`, `findings`); an empty collection is `[]`
+- write verbs: `learn`, `train`, `unlearn` return an array of the affected skills (`list` field names plus `action`: `installed`, `upgraded` with `from`, `removed`); `update`, `coach hire`, `coach dismiss`, `guard approve`, `guard revoke`, `paths add` return one object with an `action`
+- `--dry-run` returns kit's plan (`command`, `effects`, `warnings`) instead
+
 List:
 - one scope: `gym list [--dir <folder> | -g] [--format json]`
 - what an agent in a folder sees: `gym list --effective` (nearest wins, shadowed entries marked)

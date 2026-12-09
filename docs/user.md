@@ -162,6 +162,28 @@ A URL must not carry a password (`https://user:token@host/...` fails with `sourc
 
 `--dry-run` previews a write verb: `update`, `learn`, `train`, `unlearn`, `coach hire`, `coach dismiss`, `guard approve`, `guard revoke`, `paths add`. It prints the plan (kit's plan table, or a plan document under `--format json|yaml`) and writes nothing: no install, state, lock, config or approval file changes. It fetches nothing and runs no validator, so it works offline and without `skills-ref`. For a remote `coach hire` the manifest is not fetched, so the coach name and the URL that answers are settled when run; the plan warns. The policy gates and install events belong to the real run. `unlearn --dry-run` keeps its `would remove` lines under the default format.
 
+### Output formats
+
+`--format json` and `--format yaml` make a command write one document to stdout; progress, notes and warnings stay on stderr. Every command does this except `warmup` (its own `--format` picks the artifact encoding: `xml`, `json`, `agents-md`), `digest` and `cheat` (prose and markdown). Any other format (`table`, `human`, `text`, `csv`) prints the usual human output.
+
+| Command | Document |
+|---|---|
+| `version` | object: `name`, `version`, `commit`, `date` |
+| `paths` | object: `configured`, `detected`, `known` (lists of `name`, `scope`, `path`) |
+| `list` | list of skills: `name`, `version`, `scope`, `folder`, `depth`, `install_path`, `source_url`, `shadowed_by` |
+| `list --check` | object: `scope`, `lock`, `ok`, `findings` (`name`, `status`, `detail`) |
+| `coach`, `coach list` | list of coaches: `name`, `url`, `curated`, `scope`, `config`, `score`, `verdict` |
+| `guard`, `guard list` | list of policies: `effect`, `message`, `name`, `severity`, `source` |
+| `guard test` | object: `verdict`, `findings`, and for a skill directory `facts` |
+| `learn`, `train`, `unlearn` | list of the skills affected, in the fields of `list` plus `action` (`installed`, `upgraded` with `from`, `removed`) and `digest` |
+| `update` | object: `action`, `skills`, `new_skills`, `upgrades` |
+| `coach hire` | object: the coach in the fields of `coach list` plus `action` |
+| `coach dismiss` | object: `name`, `scope`, `config`, `removed`, `action` |
+| `guard approve`, `guard revoke` | object: the approval record (`skill`, `digest`, `state`, `by`, `at`) plus `action` |
+| `paths add` | object: `name`, `scope`, `path`, `config`, `action`; without `--path`, `choices` |
+
+An empty collection is `[]`. `--cols` selects columns of a list. With `--dry-run` the document is kit's plan: `command`, `effects`, `warnings`.
+
 ### Update registry index
 
 ```bash

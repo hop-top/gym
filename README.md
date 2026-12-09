@@ -149,7 +149,9 @@ Flags: `gym <command> --help`. Every global flag: `gym --help-all`.
 | `-c, --config FILE` or `KEY=VALUE` | Layer extra config for one run (repeatable) |
 
 Also: `--format`, `--quiet`, `--no-color`, `--no-hints`, `-V`. Under `--help-all`: `--cols`,
-`-C`, `--progress-format` and more.
+`-C`, `--progress-format` and more. `--format json` or `yaml` makes every command except
+`warmup`, `digest` and `cheat` write one document to stdout; see
+[Output formats](docs/user.md#output-formats).
 
 ## How it works
 
