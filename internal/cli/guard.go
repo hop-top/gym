@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -191,35 +190,32 @@ func (a *App) runGuardList(cmd *cobra.Command) error {
 	policies := eng.Policies()
 	sort.SliceStable(policies, func(i, j int) bool { return policies[i].Name < policies[j].Name })
 
-	format := "table"
-	if cmd != nil {
-		if v, _ := cmd.Flags().GetString("format"); v != "" {
-			format = v
-		}
-	}
-	switch strings.ToLower(format) {
-	case "json":
-		out := make([]map[string]any, 0, len(policies))
+	if a.docFormat() != "" {
+		out := make([]policyRow, 0, len(policies))
 		for _, p := range policies {
-			out = append(out, map[string]any{
-				"name":     p.Name,
-				"effect":   string(p.Effect),
-				"severity": string(p.Severity),
-				"source":   p.Source,
-				"message":  p.Message,
+			out = append(out, policyRow{
+				Name: p.Name, Effect: string(p.Effect), Severity: string(p.Severity),
+				Source: p.Source, Message: p.Message,
 			})
 		}
-		enc := json.NewEncoder(a.Stdout)
-		enc.SetIndent("", "  ")
-		return enc.Encode(out)
-	default:
-		fmt.Fprintf(a.Stdout, "%-25s  %-6s  %-6s  %s\n", "POLICY", "EFFECT", "SEV", "SOURCE")
-		for _, p := range policies {
-			fmt.Fprintf(a.Stdout, "%-25s  %-6s  %-6s  %s\n",
-				p.Name, p.Effect, p.Severity, p.Source)
-		}
+		return a.emitDoc(out)
+	}
+	fmt.Fprintf(a.Stdout, "%-25s  %-6s  %-6s  %s\n", "POLICY", "EFFECT", "SEV", "SOURCE")
+	for _, p := range policies {
+		fmt.Fprintf(a.Stdout, "%-25s  %-6s  %-6s  %s\n",
+			p.Name, p.Effect, p.Severity, p.Source)
 	}
 	return nil
+}
+
+// policyRow is one policy of `guard list`. The fields are in the order
+// the JSON keys have always been written.
+type policyRow struct {
+	Effect   string `json:"effect" yaml:"effect" table:"effect"`
+	Message  string `json:"message" yaml:"message" table:"message"`
+	Name     string `json:"name" yaml:"name" table:"name"`
+	Severity string `json:"severity" yaml:"severity" table:"severity"`
+	Source   string `json:"source" yaml:"source" table:"source"`
 }
 
 func (a *App) runGuardTest(cmd *cobra.Command, target string) error {
@@ -241,21 +237,12 @@ func (a *App) runGuardTest(cmd *cobra.Command, target string) error {
 		"payload":   payload,
 	})
 
-	format := "table"
-	if cmd != nil {
-		if v, _ := cmd.Flags().GetString("format"); v != "" {
-			format = v
+	if a.docFormat() != "" {
+		if findings == nil {
+			findings = []guard.Finding{}
 		}
-	}
-	switch strings.ToLower(format) {
-	case "json":
-		enc := json.NewEncoder(a.Stdout)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(map[string]any{
-			"verdict":  string(verdict),
-			"findings": findings,
-		})
-	default:
+		_ = a.emitDoc(guardVerdictDoc{Findings: findings, Verdict: string(verdict)})
+	} else {
 		fmt.Fprintf(a.Stdout, "verdict: %s\n", verdict)
 		if len(findings) == 0 {
 			fmt.Fprintln(a.Stdout, "no findings")
@@ -347,4 +334,10 @@ func planSourceHost(plan []upgrade.PlanItem) string {
 		host = h
 	}
 	return host
+}
+
+// guardVerdictDoc is `guard test` of a JSON payload as a document.
+type guardVerdictDoc struct {
+	Findings []guard.Finding `json:"findings" yaml:"findings"`
+	Verdict  string          `json:"verdict" yaml:"verdict"`
 }

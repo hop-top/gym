@@ -55,9 +55,9 @@ const (
 
 // Finding is one policy's contribution to the overall verdict.
 type Finding struct {
-	Rule     string `json:"rule"`
-	Severity string `json:"severity"`
-	Message  string `json:"message,omitempty"`
+	Rule     string `json:"rule" yaml:"rule" table:"rule"`
+	Severity string `json:"severity" yaml:"severity" table:"severity"`
+	Message  string `json:"message,omitempty" yaml:"message,omitempty" table:"message"`
 }
 
 // Engine compiles + evaluates the loaded policies against an

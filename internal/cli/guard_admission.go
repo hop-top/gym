@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -117,40 +116,32 @@ func (a *App) evaluateSkillDir(dir string, opts skillDirOptions) (skillDirResult
 
 func (a *App) runGuardTestDir(cmd *cobra.Command, dir string) error {
 	opts := skillDirOptions{}
-	format := "table"
 	if cmd != nil {
 		opts.ApprovalState, _ = cmd.Flags().GetString("approval-state")
 		opts.ExpectDigest, _ = cmd.Flags().GetString("expect-digest")
-		if v, _ := cmd.Flags().GetString("format"); v != "" {
-			format = v
-		}
 	}
 	res, err := a.evaluateSkillDir(dir, opts)
 	if err != nil {
 		return err
 	}
 	facts := res.Facts
-	switch strings.ToLower(format) {
-	case "json":
-		enc := json.NewEncoder(a.Stdout)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(map[string]any{
-			"verdict":  string(res.Verdict),
-			"findings": res.Findings,
-			"facts": map[string]any{
-				"manifest_present":     facts.ManifestPresent,
-				"digest":               facts.Digest,
-				"digest_status":        facts.DigestStatus,
-				"declared_tools":       facts.DeclaredTools,
-				"undeclared_tools":     facts.UndeclaredTools,
-				"data_class":           facts.DataClass,
-				"max_data_class":       facts.MaxDataClass,
-				"data_class_over":      facts.DataClassOver,
-				"approval_state":       facts.ApprovalState,
-				"data_class_escalated": facts.DataClassEscalated,
+	if a.docFormat() != "" {
+		findings := res.Findings
+		if findings == nil {
+			findings = []guard.Finding{}
+		}
+		_ = a.emitDoc(guardSkillDoc{
+			Facts: guardFactsDoc{
+				ApprovalState: facts.ApprovalState, DataClass: facts.DataClass,
+				DataClassEscalated: facts.DataClassEscalated, DataClassOver: facts.DataClassOver,
+				DeclaredTools: orEmpty(facts.DeclaredTools), Digest: facts.Digest,
+				DigestStatus: facts.DigestStatus, ManifestPresent: facts.ManifestPresent,
+				MaxDataClass: facts.MaxDataClass, UndeclaredTools: orEmpty(facts.UndeclaredTools),
 			},
+			Findings: findings,
+			Verdict:  string(res.Verdict),
 		})
-	default:
+	} else {
 		fmt.Fprintf(a.Stdout, "verdict: %s\n", res.Verdict)
 		if len(res.Findings) == 0 {
 			fmt.Fprintln(a.Stdout, "no findings")
@@ -176,4 +167,34 @@ func orDash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+// orEmpty is s, or an empty list for nil, so a document holds [] not null.
+func orEmpty(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+// guardFactsDoc is the admission facts of `guard test <dir>`. The fields
+// are in the order the JSON keys have always been written.
+type guardFactsDoc struct {
+	ApprovalState      string   `json:"approval_state" yaml:"approval_state"`
+	DataClass          string   `json:"data_class" yaml:"data_class"`
+	DataClassEscalated bool     `json:"data_class_escalated" yaml:"data_class_escalated"`
+	DataClassOver      bool     `json:"data_class_over" yaml:"data_class_over"`
+	DeclaredTools      []string `json:"declared_tools" yaml:"declared_tools"`
+	Digest             string   `json:"digest" yaml:"digest"`
+	DigestStatus       string   `json:"digest_status" yaml:"digest_status"`
+	ManifestPresent    bool     `json:"manifest_present" yaml:"manifest_present"`
+	MaxDataClass       string   `json:"max_data_class" yaml:"max_data_class"`
+	UndeclaredTools    []string `json:"undeclared_tools" yaml:"undeclared_tools"`
+}
+
+// guardSkillDoc is `guard test <dir>` as a document.
+type guardSkillDoc struct {
+	Facts    guardFactsDoc   `json:"facts" yaml:"facts"`
+	Findings []guard.Finding `json:"findings" yaml:"findings"`
+	Verdict  string          `json:"verdict" yaml:"verdict"`
 }

@@ -476,6 +476,21 @@ func (a *App) runCoachList() error {
 
 	cache, _ := judge.NewCache()
 
+	if a.docFormat() != "" {
+		rows := []coachRow{}
+		if userOK {
+			for _, r := range userRepos {
+				rows = append(rows, newCoachRow(cache, r, "user", userPath))
+			}
+		}
+		if projOK {
+			for _, r := range projRepos {
+				rows = append(rows, newCoachRow(cache, r, "project", projPath))
+			}
+		}
+		return a.emitDoc(rows)
+	}
+
 	if userOK {
 		a.printlnf("user coaches (%s):", userPath)
 		if len(userRepos) == 0 {
@@ -563,4 +578,27 @@ func (a *App) runCoachDismiss(global bool, noUpdate bool, selector string, dry *
 		return nil
 	}
 	return a.runUpdate()
+}
+
+// coachRow is one coach source, as `coach list` and the coach verbs show
+// it. Score and Verdict come from the judgement cache, when it holds one.
+type coachRow struct {
+	Name    string `json:"name" yaml:"name" table:"name"`
+	URL     string `json:"url" yaml:"url" table:"url"`
+	Curated bool   `json:"curated" yaml:"curated" table:"curated"`
+	Scope   string `json:"scope" yaml:"scope" table:"scope"`
+	Config  string `json:"config" yaml:"config" table:"config"`
+	Score   *int   `json:"score,omitempty" yaml:"score,omitempty" table:"score"`
+	Verdict string `json:"verdict,omitempty" yaml:"verdict,omitempty" table:"verdict"`
+}
+
+func newCoachRow(cache *judge.Cache, r config.RepositoryConfig, scope, cfgPath string) coachRow {
+	row := coachRow{Name: r.Name, URL: r.URL, Curated: r.Curated, Scope: scope, Config: cfgPath}
+	if cache != nil {
+		if j, ok, err := cache.Get(r.URL); err == nil && ok {
+			score := j.Score
+			row.Score, row.Verdict = &score, j.Verdict
+		}
+	}
+	return row
 }

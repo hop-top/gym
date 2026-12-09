@@ -1,10 +1,8 @@
 package cli
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
@@ -22,16 +20,16 @@ type skillLayer struct {
 
 // listEntry is one installed skill as `gym list` shows it.
 type listEntry struct {
-	Name        string `json:"name"`
-	Version     string `json:"version"`
-	Scope       string `json:"scope"`
-	Folder      string `json:"folder,omitempty"`
-	Depth       int    `json:"depth"`
-	InstallPath string `json:"install_path"`
-	SourceURL   string `json:"source_url,omitempty"`
+	Name        string `json:"name" yaml:"name" table:"name"`
+	Version     string `json:"version" yaml:"version" table:"version"`
+	Scope       string `json:"scope" yaml:"scope" table:"scope"`
+	Folder      string `json:"folder,omitempty" yaml:"folder,omitempty" table:"folder"`
+	Depth       int    `json:"depth" yaml:"depth" table:"depth"`
+	InstallPath string `json:"install_path" yaml:"install_path" table:"install_path"`
+	SourceURL   string `json:"source_url,omitempty" yaml:"source_url,omitempty" table:"source_url"`
 	// ShadowedBy is where the same name wins instead: a scope root, or
 	// "global". Set only in effective resolution.
-	ShadowedBy string `json:"shadowed_by,omitempty"`
+	ShadowedBy string `json:"shadowed_by,omitempty" yaml:"shadowed_by,omitempty" table:"shadowed_by"`
 }
 
 // resolveEffective flattens layers, given innermost first then global,
@@ -113,14 +111,13 @@ func (a *App) listCobra() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			global, _ := cmd.Flags().GetBool("global")
 			effective, _ := cmd.Flags().GetBool("effective")
-			format, _ := cmd.Flags().GetString("format")
 			if check, _ := cmd.Flags().GetBool("check"); check {
 				if effective {
 					return errors.New("--check and --effective are mutually exclusive")
 				}
-				return a.runListCheck(global, format)
+				return a.runListCheck(global)
 			}
-			return a.runList(global, effective, format)
+			return a.runList(global, effective)
 		},
 	}
 	addDirFlag(c)
@@ -130,7 +127,7 @@ func (a *App) listCobra() *cobra.Command {
 	return c
 }
 
-func (a *App) runList(global, effective bool, format string) error {
+func (a *App) runList(global, effective bool) error {
 	if global && a.scopeDir != "" {
 		return errDirGlobal
 	}
@@ -165,10 +162,8 @@ func (a *App) runList(global, effective bool, format string) error {
 		entries = []listEntry{}
 	}
 
-	if strings.EqualFold(format, "json") {
-		enc := json.NewEncoder(a.Stdout)
-		enc.SetIndent("", "  ")
-		return enc.Encode(entries)
+	if a.docFormat() != "" {
+		return a.emitDoc(entries)
 	}
 	if !global && !effective && !rt.InProject {
 		fmt.Fprintf(a.Stderr, "note: no folder scope at or above %s; -g lists the global scope\n", a.startDir())

@@ -2,10 +2,8 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 	"text/tabwriter"
 
 	"hop.top/gym/internal/install"
@@ -253,7 +251,7 @@ func (a *App) lockOnlyRoot() (string, bool) {
 
 // runListCheck is `gym list --check`: the drift report of the scope
 // against its lock, exit 1 on missing, digest-drift or modified.
-func (a *App) runListCheck(global bool, format string) error {
+func (a *App) runListCheck(global bool) error {
 	if global && a.scopeDir != "" {
 		return errDirGlobal
 	}
@@ -280,24 +278,12 @@ func (a *App) runListCheck(global bool, format string) error {
 		ds = []install.Drift{}
 	}
 	failing := countFailing(ds)
-	if strings.EqualFold(format, "json") {
-		type finding struct {
-			Name   string `json:"name"`
-			Status string `json:"status"`
-			Detail string `json:"detail"`
-		}
-		out := struct {
-			Scope    string    `json:"scope"`
-			Lock     string    `json:"lock"`
-			OK       bool      `json:"ok"`
-			Findings []finding `json:"findings"`
-		}{Scope: ls.scope, Lock: ls.sl.Path, OK: failing == 0, Findings: []finding{}}
+	if a.docFormat() != "" {
+		out := lockCheckDoc{Scope: ls.scope, Lock: ls.sl.Path, OK: failing == 0, Findings: []lockFinding{}}
 		for _, d := range ds {
-			out.Findings = append(out.Findings, finding{d.Name, d.Kind, d.Detail})
+			out.Findings = append(out.Findings, lockFinding{d.Name, d.Kind, d.Detail})
 		}
-		enc := json.NewEncoder(a.Stdout)
-		enc.SetIndent("", "  ")
-		if err := enc.Encode(out); err != nil {
+		if err := a.emitDoc(out); err != nil {
 			return err
 		}
 	} else if len(ds) == 0 {
@@ -316,4 +302,19 @@ func (a *App) runListCheck(global bool, format string) error {
 		return driftError(ls, f, ds)
 	}
 	return nil
+}
+
+// lockFinding is one skill's line of the `list --check` report.
+type lockFinding struct {
+	Name   string `json:"name" yaml:"name" table:"name"`
+	Status string `json:"status" yaml:"status" table:"status"`
+	Detail string `json:"detail" yaml:"detail" table:"detail"`
+}
+
+// lockCheckDoc is the `list --check` report as a document.
+type lockCheckDoc struct {
+	Scope    string        `json:"scope" yaml:"scope"`
+	Lock     string        `json:"lock" yaml:"lock"`
+	OK       bool          `json:"ok" yaml:"ok"`
+	Findings []lockFinding `json:"findings" yaml:"findings"`
 }
