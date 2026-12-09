@@ -183,6 +183,7 @@ func (a *App) learnTokens(ctx context.Context, o learnOpts, ls learnScope, froze
 		emitOK(ctx, "install", tok)
 		for _, installed := range installedSet {
 			a.printlnf("installed %s %s -> %s", installed.Name, installed.Version, installed.InstallPath)
+			a.record(newSkillResult(installed, scope, projectRoot, "installed"))
 			if scope == "global" {
 				globalSkills = state.Upsert(globalSkills, installed)
 			} else {

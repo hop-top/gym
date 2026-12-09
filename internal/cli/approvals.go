@@ -53,31 +53,38 @@ func (a *App) approveCobra() *cobra.Command {
 			"A directory argument computes its digest; a skill name needs --digest.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			d, _ := cmd.Flags().GetString("digest")
-			skill, source, digest, err := approvalTarget(args[0], d)
-			if err != nil {
-				return err
-			}
-			if digest == "" {
-				return fmt.Errorf("approve %q: pass a skill directory or --digest sha256:<hex>", skill)
-			}
-			if d := newDryRun(cmd); d != nil {
-				d.add("approve", "skill:"+skill, digest, true)
-				return d.render()
-			}
-			st, err := approvals.Open("")
-			if err != nil {
-				return err
-			}
-			if err := st.Approve(skill, source, digest, operatorName(), time.Now()); err != nil {
-				return err
-			}
-			a.printlnf("approved %s %s", skill, digest)
-			return nil
+			return a.withDoc(cmd, false, func() error { return a.runApprove(cmd, args[0]) })
 		},
 	}
 	c.Flags().String("digest", "", "content digest to approve (sha256:<hex>)")
 	return c
+}
+
+func (a *App) runApprove(cmd *cobra.Command, arg string) error {
+	d, _ := cmd.Flags().GetString("digest")
+	skill, source, digest, err := approvalTarget(arg, d)
+	if err != nil {
+		return err
+	}
+	if digest == "" {
+		return fmt.Errorf("approve %q: pass a skill directory or --digest sha256:<hex>", skill)
+	}
+	if dr := newDryRun(cmd); dr != nil {
+		dr.add("approve", "skill:"+skill, digest, true)
+		return dr.render()
+	}
+	st, err := approvals.Open("")
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	if err := st.Approve(skill, source, digest, operatorName(), now); err != nil {
+		return err
+	}
+	a.setDoc(approvalResult{Skill: skill, SourceURL: source, Digest: digest, State: "approved",
+		By: operatorName(), At: now.UTC().Format(time.RFC3339), Action: "approved"})
+	a.printlnf("approved %s %s", skill, digest)
+	return nil
 }
 
 func (a *App) revokeCobra() *cobra.Command {
@@ -89,34 +96,54 @@ func (a *App) revokeCobra() *cobra.Command {
 			"its name unless --digest is given.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			d, _ := cmd.Flags().GetString("digest")
-			skill, _, _, err := approvalTarget(args[0], d)
-			if err != nil {
-				return err
-			}
-			if dr := newDryRun(cmd); dr != nil {
-				detail := "every digest"
-				if d != "" {
-					detail = d
-				}
-				dr.add("revoke", "skill:"+skill, detail, true)
-				return dr.render()
-			}
-			st, err := approvals.Open("")
-			if err != nil {
-				return err
-			}
-			if err := st.Revoke(skill, d, operatorName(), time.Now()); err != nil {
-				return err
-			}
-			if d == "" {
-				a.printlnf("revoked %s (all digests)", skill)
-			} else {
-				a.printlnf("revoked %s %s", skill, d)
-			}
-			return nil
+			return a.withDoc(cmd, false, func() error { return a.runRevoke(cmd, args[0]) })
 		},
 	}
 	c.Flags().String("digest", "", "revoke only this digest (sha256:<hex>)")
 	return c
+}
+
+func (a *App) runRevoke(cmd *cobra.Command, arg string) error {
+	d, _ := cmd.Flags().GetString("digest")
+	skill, _, _, err := approvalTarget(arg, d)
+	if err != nil {
+		return err
+	}
+	if dr := newDryRun(cmd); dr != nil {
+		detail := "every digest"
+		if d != "" {
+			detail = d
+		}
+		dr.add("revoke", "skill:"+skill, detail, true)
+		return dr.render()
+	}
+	st, err := approvals.Open("")
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	if err := st.Revoke(skill, d, operatorName(), now); err != nil {
+		return err
+	}
+	a.setDoc(approvalResult{Skill: skill, Digest: d, State: "revoked",
+		By: operatorName(), At: now.UTC().Format(time.RFC3339), Action: "revoked"})
+	if d == "" {
+		a.printlnf("revoked %s (all digests)", skill)
+	} else {
+		a.printlnf("revoked %s %s", skill, d)
+	}
+	return nil
+}
+
+// approvalResult is the approval record an approve or revoke wrote, in the
+// stored record's field names plus what was done. A revoke by name holds no
+// digest: it covers every digest of the skill.
+type approvalResult struct {
+	Skill     string `json:"skill" yaml:"skill"`
+	SourceURL string `json:"source_url,omitempty" yaml:"source_url,omitempty"`
+	Digest    string `json:"digest,omitempty" yaml:"digest,omitempty"`
+	State     string `json:"state" yaml:"state"`
+	By        string `json:"by" yaml:"by"`
+	At        string `json:"at" yaml:"at"`
+	Action    string `json:"action" yaml:"action"`
 }

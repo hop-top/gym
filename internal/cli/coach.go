@@ -311,6 +311,11 @@ func (a *App) runCoachHire(ctx context.Context, opts coachHireOptions, ref strin
 		return err
 	}
 	emitOK(ctx, "save", coachName)
+	scopeName := "project"
+	if opts.Global {
+		scopeName = "user"
+	}
+	a.setDoc(coachResult{Name: coachName, URL: selected, Curated: opts.Curated, Scope: scopeName, Config: cfgPath, Action: "hired"})
 	a.printlnf("hired coach %q -> %s", coachName, selected)
 	a.printlnf("updated config: %s", cfgPath)
 	if opts.NoUpdate {
@@ -568,10 +573,16 @@ func (a *App) runCoachDismiss(global bool, noUpdate bool, selector string, dry *
 	if err != nil {
 		return err
 	}
+	scopeName := "project"
+	if global {
+		scopeName = "user"
+	}
 	if removed == 0 {
+		a.setDoc(coachDismissDoc{Name: selector, Scope: scopeName, Config: cfgPath, Removed: 0, Action: "unchanged"})
 		a.printlnf("no coaches matched %q", selector)
 		return nil
 	}
+	a.setDoc(coachDismissDoc{Name: selector, Scope: scopeName, Config: cfgPath, Removed: removed, Action: "dismissed"})
 	a.printlnf("dismissed %d coach(es) matching %q", removed, selector)
 	a.printlnf("updated config: %s", cfgPath)
 	if noUpdate {
@@ -601,4 +612,25 @@ func newCoachRow(cache *judge.Cache, r config.RepositoryConfig, scope, cfgPath s
 		}
 	}
 	return row
+}
+
+// coachResult is the coach `coach hire` added, in the fields of a
+// coachRow plus what was done.
+type coachResult struct {
+	Name    string `json:"name" yaml:"name"`
+	URL     string `json:"url" yaml:"url"`
+	Curated bool   `json:"curated" yaml:"curated"`
+	Scope   string `json:"scope" yaml:"scope"`
+	Config  string `json:"config" yaml:"config"`
+	Action  string `json:"action" yaml:"action"`
+}
+
+// coachDismissDoc is the result of `coach dismiss`: the selector given,
+// the config it was removed from and how many coaches matched.
+type coachDismissDoc struct {
+	Name    string `json:"name" yaml:"name"`
+	Scope   string `json:"scope" yaml:"scope"`
+	Config  string `json:"config" yaml:"config"`
+	Removed int    `json:"removed" yaml:"removed"`
+	Action  string `json:"action" yaml:"action"`
 }

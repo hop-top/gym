@@ -255,6 +255,9 @@ func (a *App) trainScope(ctx context.Context, rt runtime, idx registry.Index, o 
 			locks.replace(item.Scope, le)
 		}
 		a.printlnf("upgraded %s (%s): %s -> %s", item.Skill.Name, item.Scope, item.Skill.Version, installed.Version)
+		res := newSkillResult(installed, item.Scope, projectRoot, "upgraded")
+		res.From = item.Skill.Version
+		a.record(res)
 
 		if item.Scope == "global" {
 			globalSkills = state.Upsert(globalSkills, installed)
