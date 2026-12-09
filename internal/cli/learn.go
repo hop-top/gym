@@ -23,6 +23,8 @@ type learnOpts struct {
 	Frozen bool
 	// Digest is the operator's own pin for the single token.
 	Digest string
+	// Dry is the plan of a --dry-run; nil for a real run.
+	Dry *dryRun
 }
 
 // learnScope is the scope one learn run works on.
@@ -130,6 +132,7 @@ func (a *App) learnTokens(ctx context.Context, o learnOpts, ls learnScope, froze
 	}
 
 	var locked []lock.Entry
+	planned := false
 	total := int64(len(o.Tokens))
 	for i, tok := range o.Tokens {
 		emitPhaseN(ctx, "resolve", tok, int64(i+1), total)
@@ -141,6 +144,13 @@ func (a *App) learnTokens(ctx context.Context, o learnOpts, ls learnScope, froze
 		}
 		entry := target.Entry
 		emitOK(ctx, "resolve", tok)
+		if o.Dry != nil {
+			o.Dry.add("install", "skill:"+entry.Name, installDetail(target, scope), true)
+			if honoured == nil {
+				planned = true
+			}
+			continue
+		}
 		if honoured != nil {
 			a.printlnf("using locked %s (gym train to upgrade)", honoured.Version)
 		}
@@ -184,6 +194,12 @@ func (a *App) learnTokens(ctx context.Context, o learnOpts, ls learnScope, froze
 		}
 	}
 
+	if o.Dry != nil {
+		if planned && !o.NoLock {
+			o.Dry.add("write", "lock:"+sl.Path, "record the installed skills", true)
+		}
+		return o.Dry.render()
+	}
 	if scope == "global" {
 		err = state.SaveGlobal(rt.Dirs.StateHome, globalSkills)
 	} else {
@@ -215,4 +231,14 @@ func (a *App) resolveToken(ls learnScope, idx registry.Index, lf *lock.File, tok
 	}
 	t, err := resolveLearnToken(tok, idx)
 	return t, nil, err
+}
+
+// installDetail is the one-line description of what a planned install
+// takes: the source (credentials redacted), its pin and the scope.
+func installDetail(t learnTarget, scope string) string {
+	src := install.RedactURL(t.Entry.SourceURL)
+	if t.Ref != "" {
+		src += "#" + t.Ref
+	}
+	return fmt.Sprintf("%s %s -> %s scope", t.Kind, src, scope)
 }

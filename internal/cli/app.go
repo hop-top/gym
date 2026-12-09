@@ -18,6 +18,7 @@ import (
 	"hop.top/gym/internal/eventbus"
 	"hop.top/gym/internal/guard"
 	"hop.top/gym/internal/ide"
+	"hop.top/gym/internal/install"
 	"hop.top/gym/internal/judge"
 	"hop.top/gym/internal/registry"
 	"hop.top/gym/internal/xdg"
@@ -154,6 +155,20 @@ func (a *App) registryConfigFrom(cfg config.Config) registry.Config {
 	return registry.Config{Repositories: repos, MinStarsForCurated: cfg.Curation.MinStars}
 }
 
+// planUpdate is `update --dry-run`: the repositories a refresh would fetch
+// and the index it would write. Nothing is fetched.
+func (a *App) planUpdate(d *dryRun) error {
+	rt, err := a.loadRuntime()
+	if err != nil {
+		return err
+	}
+	for _, r := range rt.Config.Repositories {
+		d.add("fetch", "registry:"+r.Name, install.RedactURL(r.URL), true)
+	}
+	d.add("write", "registry-index", "replace the local registry index", true)
+	return d.render()
+}
+
 // runUpdate refreshes the local registry index. Kept for the legacy
 // non-context callers (TUI/REPL exec path); RunE handlers should call
 // runUpdateCtx so kit/console/progress events flow.
@@ -277,7 +292,7 @@ func defaultPathName(path, scope string) string {
 	return b + "-" + scope
 }
 
-func (a *App) runPathsAdd(scope, pathVal, name, target string) error {
+func (a *App) runPathsAdd(scope, pathVal, name, target string, dry *dryRun) error {
 	if scope != "global" && scope != "project" {
 		return fmt.Errorf("scope must be global or project")
 	}
@@ -317,6 +332,14 @@ func (a *App) runPathsAdd(scope, pathVal, name, target string) error {
 	}
 	if name == "" {
 		name = defaultPathName(pathVal, scope)
+	}
+	if dry != nil {
+		cfgPath, err := config.ConfigPathFor(a.CWD, target)
+		if err != nil {
+			return err
+		}
+		dry.add("add", "path:"+name, fmt.Sprintf("%s [%s] in %s", pathVal, scope, cfgPath), true)
+		return dry.render()
 	}
 	cfgPath, err := config.AddInstallPath(a.CWD, target, config.InstallPath{
 		Name:  name,

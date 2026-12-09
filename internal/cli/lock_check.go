@@ -134,8 +134,24 @@ func (a *App) learnRestore(ctx context.Context, o learnOpts, ls learnScope) erro
 		}
 	}
 	if len(need) == 0 {
+		if o.Dry != nil {
+			return o.Dry.render()
+		}
 		a.printlnf("nothing to restore: %d locked skills match %s", len(f.Skills), ls.sl.Path)
 		return nil
+	}
+
+	if o.Dry != nil {
+		for _, e := range f.Skills {
+			if need[e.Name] {
+				target, err := lockedTarget(ls, registry.Index{}, e)
+				if err != nil {
+					return fmt.Errorf("%s: %w", e.Name, err)
+				}
+				o.Dry.add("install", "skill:"+e.Name, installDetail(target, ls.scope), true)
+			}
+		}
+		return o.Dry.render()
 	}
 
 	var globalSkills, projectSkills []state.InstalledSkill

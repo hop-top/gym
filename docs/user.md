@@ -158,6 +158,10 @@ A URL must not carry a password (`https://user:token@host/...` fails with `sourc
 
 ## Common Commands
 
+### Dry runs
+
+`--dry-run` previews a write verb: `update`, `learn`, `train`, `unlearn`, `coach hire`, `coach dismiss`, `guard approve`, `guard revoke`, `paths add`. It prints the plan (kit's plan table, or a plan document under `--format json|yaml`) and writes nothing: no install, state, lock, config or approval file changes. It fetches nothing and runs no validator, so it works offline and without `skills-ref`. For a remote `coach hire` the manifest is not fetched, so the coach name and the URL that answers are settled when run; the plan warns. The policy gates and install events belong to the real run. `unlearn --dry-run` keeps its `would remove` lines under the default format.
+
 ### Update registry index
 
 ```bash
@@ -204,7 +208,7 @@ gym unlearn lint --dir ../other-project
 - aliases: `gym uninstall`, `gym remove`, `gym rm`
 - needs at least one name or pattern (`filepath.Match`, as `train`); removing everything takes an explicit `'*'`
 - scope and targets as `learn`: project by default (`CWD/.gym`), `--global`/`-g`, or `--dir FOLDER` (not combinable with `-g`); the scope is exactly that folder, never an ancestor: a skill installed only at a parent is `skill-not-installed: ... (installed in: <parent>, global)`; `--path NAME_OR_PATH`, `--agent` patterns (prefix `!` excludes) pick the install paths to remove from
-- `-n/--dry-run` prints `would remove <skill> <dir>` lines and changes nothing
+- `-n/--dry-run` prints `would remove <skill> <dir>` lines (a plan under `--format json|yaml`) and changes nothing
 - an explicit name never prompts; a pattern matching more than one skill asks `remove N skills from <root>? [y/N]` on a terminal, and without one fails with `confirmation-required: pattern matched N skills; pass --yes`. `-y/--yes` skips the prompt
 - the lock entry goes last: once no record of the skill remains in the scope, its entry is removed from that scope's lock (`<root>/.gym/lock.json`, or the global lock). `--keep-lock` leaves it, so the next `gym learn` restores the skill. A skill that is refused or fails to remove keeps its entry; with `--dry-run` nothing changes
 - per install directory, in order: the record's `install_path` must pass the state trust check (`install-path-untrusted: <path>`, the directory is never touched); the directory is re-hashed against the digest recorded at install, and a difference fails with `skill-modified: <dir> differs from recorded <digest>; --force to remove` (a record with no digest cannot be verified and needs `--force` too; a tree holding only directories, such as one left by an interrupted removal, has nothing to lose and skips the check); the directory is removed; then its record is dropped from `installed.json`, which stays even with an empty list

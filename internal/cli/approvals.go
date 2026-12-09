@@ -61,6 +61,10 @@ func (a *App) approveCobra() *cobra.Command {
 			if digest == "" {
 				return fmt.Errorf("approve %q: pass a skill directory or --digest sha256:<hex>", skill)
 			}
+			if d := newDryRun(cmd); d != nil {
+				d.add("approve", "skill:"+skill, digest, true)
+				return d.render()
+			}
 			st, err := approvals.Open("")
 			if err != nil {
 				return err
@@ -89,6 +93,14 @@ func (a *App) revokeCobra() *cobra.Command {
 			skill, _, _, err := approvalTarget(args[0], d)
 			if err != nil {
 				return err
+			}
+			if dr := newDryRun(cmd); dr != nil {
+				detail := "every digest"
+				if d != "" {
+					detail = d
+				}
+				dr.add("revoke", "skill:"+skill, detail, true)
+				return dr.render()
 			}
 			st, err := approvals.Open("")
 			if err != nil {
