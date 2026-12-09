@@ -228,7 +228,7 @@ Nothing is copied downwards: inheritance is resolved when gym reads. Agent hosts
 only the directories they are configured for, so write the effective set out for them:
 
 ```console
-$ gym warmup --dir ~/work/acme/payments --format agents-md -o ~/work/acme/payments/AGENTS.md
+$ gym warmup --dir ~/work/acme/payments --encoding agents-md -o ~/work/acme/payments/AGENTS.md
 wrote agents-md to ~/work/acme/payments/AGENTS.md
 ```
 
@@ -335,7 +335,7 @@ $ gym warmup
     <location>project</location>
   </skill>
 </available_skills>
-$ gym warmup --format agents-md
+$ gym warmup --encoding agents-md
 # Available Skills
 
 Skills available for use by agents. Use `/skill <name>` to load a skill on-demand.
@@ -350,7 +350,7 @@ Skills available for use by agents. Use `/skill <name>` to load a skill on-deman
 Regenerate after every `learn`, `train` or `unlearn`:
 
 ```bash
-gym warmup --format agents-md -o AGENTS.md
-gym warmup --format json -o skills.json     # for custom tooling
+gym warmup --encoding agents-md -o AGENTS.md
+gym warmup --encoding json -o skills.json     # for custom tooling
 gym warmup --scope project --no-inherit     # nearest scope only
 ```

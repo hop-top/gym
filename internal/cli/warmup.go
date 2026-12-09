@@ -14,7 +14,7 @@ import (
 // runWarmup renders the skills an agent in the command's folder sees: the
 // global scope and, unless noInherit, every scope on the folder chain, the
 // nearest holder of a name winning. noInherit keeps only the nearest scope.
-func (a *App) runWarmup(format, scope, output string, noInherit bool) error {
+func (a *App) runWarmup(encoding, scope, output string, noInherit bool) error {
 	rt, err := a.loadRuntime()
 	if err != nil {
 		return err
@@ -58,7 +58,7 @@ func (a *App) runWarmup(format, scope, output string, noInherit bool) error {
 	}
 
 	var content string
-	switch format {
+	switch encoding {
 	case "xml":
 		content = warmup.GenerateXML(allSkills)
 	case "json":
@@ -69,7 +69,7 @@ func (a *App) runWarmup(format, scope, output string, noInherit bool) error {
 	case "agents-md":
 		content = warmup.GenerateAgentsMD(allSkills)
 	default:
-		return fmt.Errorf("unsupported format: %s (use xml, json, or agents-md)", format)
+		return fmt.Errorf("unsupported encoding: %s (use xml, json, or agents-md)", encoding)
 	}
 
 	// Write to file or stdout
@@ -77,7 +77,7 @@ func (a *App) runWarmup(format, scope, output string, noInherit bool) error {
 		if err := os.WriteFile(output, []byte(content), 0644); err != nil {
 			return fmt.Errorf("write output file: %w", err)
 		}
-		a.printlnf("wrote %s to %s", format, output)
+		a.printlnf("wrote %s to %s", encoding, output)
 	} else {
 		fmt.Fprint(a.Stdout, content)
 	}
@@ -85,7 +85,7 @@ func (a *App) runWarmup(format, scope, output string, noInherit bool) error {
 	// Publish gym.warmup.metadata.emitted so subscribers
 	// (tip's index, judge cache, etc.) can pick up the metadata.
 	// Best-effort — never fail the command on a publish error.
-	a.publishWarmupMetadata(format, scope, allSkills)
+	a.publishWarmupMetadata(encoding, scope, allSkills)
 
 	return nil
 }
@@ -93,7 +93,7 @@ func (a *App) runWarmup(format, scope, output string, noInherit bool) error {
 // publishWarmupMetadata mirrors the rendered skill list onto the bus
 // under TopicWarmupMetadataEmitted. Best-effort: a missing bus or
 // publish error never fails the warmup command.
-func (a *App) publishWarmupMetadata(format, scope string, skills []warmup.SkillInfo) {
+func (a *App) publishWarmupMetadata(encoding, scope string, skills []warmup.SkillInfo) {
 	if a == nil || a.bus == nil {
 		return
 	}
@@ -109,7 +109,7 @@ func (a *App) publishWarmupMetadata(format, scope string, skills []warmup.SkillI
 	}
 	_ = a.bus.Publish(context.Background(), events.TopicWarmupMetadataEmitted,
 		events.WarmupMetadataEmittedPayload{
-			Format: format,
+			Format: encoding,
 			Scope:  scope,
 			Skills: out,
 		})

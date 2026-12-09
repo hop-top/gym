@@ -101,7 +101,7 @@ Choose the folder with `--dir <path>` on `learn`, `train`, `list` and `warmup`. 
 
 `gym learn` run in a folder with no scope of its own, below a folder that has one, creates a new scope there and says so on stderr: `note: installing into new folder scope <cwd>; nearest existing scope is <root> (--dir <root> to use it)`.
 
-**Inheritance.** gym resolves it when it reads, never by copying skills. The chain of a folder is its own scope, then each ancestor's, innermost first, ending at `$HOME` (included; folders above it are never read) or at the filesystem root for a folder outside `$HOME`; the global scope follows. An ancestor's `.gym` is read only when it belongs to you and is not group- or world-writable; otherwise gym skips it with `scope: ignoring <dir>/.gym (not owned by you or writable by others)`. The folder you point at is not tested. Agent hosts load whatever skill directories they are configured to load; to give a host the effective set, write it out: `gym warmup --dir <folder> --format agents-md -o <folder>/AGENTS.md`.
+**Inheritance.** gym resolves it when it reads, never by copying skills. The chain of a folder is its own scope, then each ancestor's, innermost first, ending at `$HOME` (included; folders above it are never read) or at the filesystem root for a folder outside `$HOME`; the global scope follows. An ancestor's `.gym` is read only when it belongs to you and is not group- or world-writable; otherwise gym skips it with `scope: ignoring <dir>/.gym (not owned by you or writable by others)`. The folder you point at is not tested. Agent hosts load whatever skill directories they are configured to load; to give a host the effective set, write it out: `gym warmup --dir <folder> --encoding agents-md -o <folder>/AGENTS.md`.
 
 **Config across the chain.** Every `.gym/config.yaml` on the chain is read, outermost to innermost, on top of user and system config:
 
@@ -164,7 +164,7 @@ A URL must not carry a password (`https://user:token@host/...` fails with `sourc
 
 ### Output formats
 
-`--format json` and `--format yaml` make a command write one document to stdout; progress, notes and warnings stay on stderr. Every command does this except `warmup` (its own `--format` picks the artifact encoding: `xml`, `json`, `agents-md`), `digest` and `cheat` (prose and markdown). Any other format (`table`, `human`, `text`, `csv`) prints the usual human output.
+`--format json` and `--format yaml` make a command write one document to stdout; progress, notes and warnings stay on stderr. Every command does this except `digest` and `cheat` (prose and markdown) and `warmup`, whose stdout is the artifact itself, a raw output like a generated script: `--format json|yaml` leaves it unchanged, and `--encoding xml|json|agents-md` picks its encoding. A `--format` value other than `json` or `yaml` (`xml` and `agents-md` included) prints the usual output, so `warmup --format agents-md` still emits XML. Any other format (`table`, `human`, `text`, `csv`) prints the usual human output.
 
 | Command | Document |
 |---|---|
@@ -365,8 +365,8 @@ Generate lightweight skill metadata for context-efficient agent startup:
 
 ```bash
 gym warmup                          # XML to stdout (default)
-gym warmup --format json            # JSON array of metadata
-gym warmup --format agents-md       # AGENTS.md format
+gym warmup --encoding json         # JSON array of metadata
+gym warmup --encoding agents-md    # AGENTS.md format
 gym warmup -o skills.xml            # Write to file
 gym warmup --scope global           # Only global skills
 gym warmup --scope project          # Only project skills
@@ -374,7 +374,7 @@ gym warmup --dir org/unit           # As seen from that folder
 gym warmup --no-inherit             # Nearest folder scope only
 ```
 
-`gym warmup` is effective by default: the global scope plus every folder scope on the chain, the nearest holder of a name winning. `--no-inherit` keeps only the nearest folder scope. JSON rows carry `folder` (scope root of a project skill) and `depth` (0 is the innermost folder; the global scope follows the last folder).
+`--encoding` takes `xml` (default), `json` or `agents-md`. The artifact goes to stdout as is under any global `--format`. `gym warmup` is effective by default: the global scope plus every folder scope on the chain, the nearest holder of a name winning. `--no-inherit` keeps only the nearest folder scope. JSON rows carry `folder` (scope root of a project skill) and `depth` (0 is the innermost folder; the global scope follows the last folder).
 
 **What is progressive disclosure?**
 
@@ -387,13 +387,13 @@ This keeps agent context clean and reduces startup latency.
 **Example workflow:**
 ```bash
 # Generate XML manifest for Claude Code
-gym warmup --format xml -o ~/.claude/skills-manifest.xml
+gym warmup --encoding xml -o ~/.claude/skills-manifest.xml
 
 # Generate AGENTS.md for multi-agent compatibility
-gym warmup --format agents-md -o .agents/AGENTS.md
+gym warmup --encoding agents-md -o .agents/AGENTS.md
 
 # Generate JSON for custom tooling
-gym warmup --format json > skills.json
+gym warmup --encoding json > skills.json
 ```
 
 ### Serve a registry

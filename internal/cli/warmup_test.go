@@ -61,7 +61,7 @@ Body.`
 	// Run warmup command
 	var stdout, stderr bytes.Buffer
 	app := cli.NewApp(&stdout, &stderr, tmpHome)
-	exitCode := app.Run([]string{"warmup", "--format", "xml", "--scope", "global"})
+	exitCode := app.Run([]string{"warmup", "--encoding", "xml", "--scope", "global"})
 
 	if exitCode != 0 {
 		t.Fatalf("command failed with exit code %d: %s", exitCode, stderr.String())
@@ -136,7 +136,7 @@ Body.`
 	// Run warmup command
 	var stdout, stderr bytes.Buffer
 	app := cli.NewApp(&stdout, &stderr, tmpHome)
-	exitCode := app.Run([]string{"warmup", "--format", "json", "--scope", "global"})
+	exitCode := app.Run([]string{"warmup", "--encoding", "json", "--scope", "global"})
 
 	if exitCode != 0 {
 		t.Fatalf("command failed with exit code %d: %s", exitCode, stderr.String())
@@ -216,7 +216,7 @@ Body.`
 	// Run warmup command
 	var stdout, stderr bytes.Buffer
 	app := cli.NewApp(&stdout, &stderr, tmpHome)
-	exitCode := app.Run([]string{"warmup", "--format", "agents-md", "--scope", "global"})
+	exitCode := app.Run([]string{"warmup", "--encoding", "agents-md", "--scope", "global"})
 
 	if exitCode != 0 {
 		t.Fatalf("command failed with exit code %d: %s", exitCode, stderr.String())
@@ -286,7 +286,7 @@ Body.`
 	outputFile := filepath.Join(tmpHome, "output.xml")
 	var stdout, stderr bytes.Buffer
 	app := cli.NewApp(&stdout, &stderr, tmpHome)
-	exitCode := app.Run([]string{"warmup", "--format", "xml", "-o", outputFile})
+	exitCode := app.Run([]string{"warmup", "--encoding", "xml", "-o", outputFile})
 
 	if exitCode != 0 {
 		t.Fatalf("command failed with exit code %d: %s", exitCode, stderr.String())
@@ -336,7 +336,7 @@ func TestWarmupCommand_NoSkills(t *testing.T) {
 	// Run warmup command
 	var stdout, stderr bytes.Buffer
 	app := cli.NewApp(&stdout, &stderr, tmpHome)
-	exitCode := app.Run([]string{"warmup", "--format", "xml"})
+	exitCode := app.Run([]string{"warmup", "--encoding", "xml"})
 
 	// Should fail with no skills
 	if exitCode == 0 {

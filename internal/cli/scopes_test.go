@@ -38,7 +38,7 @@ type warmupRow struct {
 
 func warmupRows(t *testing.T, cwd string, args ...string) []warmupRow {
 	t.Helper()
-	code, out, errs := runGym(t, cwd, append([]string{"warmup", "--format", "json"}, args...)...)
+	code, out, errs := runGym(t, cwd, append([]string{"warmup", "--encoding", "json"}, args...)...)
 	if code != 0 {
 		t.Fatalf("warmup exit %d: %s", code, errs)
 	}
@@ -247,7 +247,7 @@ func TestWarmup_IgnoresUntrustedAndAboveHome(t *testing.T) {
 	}
 	learnInto(t, home, proj, "mine")
 
-	code, out, errs := runGym(t, proj, "warmup", "--format", "json")
+	code, out, errs := runGym(t, proj, "warmup", "--encoding", "json")
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, errs)
 	}

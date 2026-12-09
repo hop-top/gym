@@ -50,7 +50,7 @@ Unlearn:
 - aliases: `uninstall`, `remove`, `rm`
 
 Output:
-- `--format json|yaml` on any command but `warmup`, `digest`, `cheat`: stdout holds one document, prose and progress go to stderr
+- `--format json|yaml` on any command but `digest`, `cheat`, `warmup`: stdout holds one document, prose and progress go to stderr; `warmup` prints its raw artifact, `--encoding` picks it
 - reads: `version` (object), `paths` (`configured`, `detected`, `known`), `list` and `coach list` (arrays), `guard list` (array), `guard test` (`verdict`, `findings`, `facts`), `list --check` (`scope`, `lock`, `ok`, `findings`); an empty collection is `[]`
 - write verbs: `learn`, `train`, `unlearn` return an array of the affected skills (`list` field names plus `action`: `installed`, `upgraded` with `from`, `removed`); `update`, `coach hire`, `coach dismiss`, `guard approve`, `guard revoke`, `paths add` return one object with an `action`
 - `--dry-run` returns kit's plan (`command`, `effects`, `warnings`) instead
@@ -66,7 +66,7 @@ Paths:
 - add project: `gym paths add --scope project --path .claude/skills`
 
 Warmup (Progressive Disclosure):
-- metadata: `gym warmup --format xml|json|agents-md`
+- metadata: `gym warmup --encoding xml|json|agents-md`
 - scoped: `gym warmup --scope global|project|all`
 - to file: `gym warmup -o FILE`
 - effective by default (global + folder chain); nearest folder only: `--no-inherit`; from another folder: `--dir <folder>`
