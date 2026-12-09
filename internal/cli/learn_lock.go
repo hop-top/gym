@@ -245,6 +245,7 @@ func learnFlags(cmd *cobra.Command, global bool, pathHint string, agents, tokens
 	o.NoLock, _ = cmd.Flags().GetBool("no-lock")
 	o.Frozen, _ = cmd.Flags().GetBool("frozen")
 	o.Digest, _ = cmd.Flags().GetString("digest")
+	o.Dry = newDryRun(cmd)
 	return o
 }
 

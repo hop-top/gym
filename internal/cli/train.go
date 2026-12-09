@@ -31,6 +31,8 @@ type trainOpts struct {
 	Depth int
 	// Frozen refuses any upgrade (lock-frozen); config lock.frozen does too.
 	Frozen bool
+	// Dry is the plan of a --dry-run; nil for a real run.
+	Dry *dryRun
 }
 
 // runTrain is the legacy non-context entry point.
@@ -52,6 +54,16 @@ func (a *App) runTrainOpts(ctx context.Context, o trainOpts) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	err := a.trainScopes(ctx, o)
+	if err == nil && o.Dry != nil {
+		return o.Dry.render()
+	}
+	return err
+}
+
+// trainScopes is runTrainOpts without the dry-run rendering: the scope, or
+// with Recursive every scope below it.
+func (a *App) trainScopes(ctx context.Context, o trainOpts) error {
 	rt, err := a.loadRuntime()
 	if err != nil {
 		return err
@@ -79,7 +91,9 @@ func (a *App) runTrainOpts(ctx context.Context, o trainOpts) error {
 
 	failed := 0
 	for _, root := range roots {
-		a.printlnf("scope %s", root)
+		if o.Dry == nil {
+			a.printlnf("scope %s", root)
+		}
 		srt := rt
 		if root != base || !rt.InProject {
 			if srt, err = a.loadScopeAt(root, true); err != nil {
@@ -174,6 +188,10 @@ func (a *App) trainScope(ctx context.Context, rt runtime, idx registry.Index, o 
 			return err
 		}
 	}
+	if o.Dry != nil {
+		planTrain(o.Dry, plan, idx)
+		return refusedErr
+	}
 	if len(plan) == 0 {
 		if refusedErr == nil && skipped == 0 {
 			a.printlnf("no matching installed skills to train")
@@ -267,4 +285,22 @@ func (a *App) trainScope(ctx context.Context, rt runtime, idx registry.Index, o 
 		a.printlnf("no upgrades available")
 	}
 	return refusedErr
+}
+
+// planTrain records the upgrades a train run would make: the plan items
+// whose registry entry is newer than what is installed. Nothing is fetched
+// and the upgrade gate is not taken.
+func planTrain(d *dryRun, plan []upgrade.PlanItem, idx registry.Index) {
+	for _, item := range plan {
+		entry, ok := idx.Find(item.Skill.Name)
+		if !ok {
+			d.warn(fmt.Sprintf("%s (%s): not found in current registry index", item.Skill.Name, item.Scope))
+			continue
+		}
+		if !registry.NewerThan(entry.Version, item.Skill.Version) {
+			continue
+		}
+		d.add("upgrade", "skill:"+item.Skill.Name,
+			fmt.Sprintf("%s: %s -> %s", item.Scope, item.Skill.Version, entry.Version), true)
+	}
 }

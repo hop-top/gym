@@ -36,10 +36,13 @@ var unlearnRemoveAll = os.RemoveAll
 var stdinIsTerminal = fileIsTerminal
 
 type unlearnOptions struct {
-	Global        bool
-	Path          string
-	Agents        []string
-	DryRun        bool
+	Global bool
+	Path   string
+	Agents []string
+	DryRun bool
+	// Dry is the plan document of a --dry-run under a structured --format;
+	// nil prints the "would remove" lines.
+	Dry           *dryRun
 	Yes           bool
 	Force         bool
 	IgnoreMissing bool
@@ -60,6 +63,9 @@ func (a *App) unlearnCobra() *cobra.Command {
 			o.Path, _ = cmd.Flags().GetString("path")
 			o.Agents, _ = cmd.Flags().GetStringArray("agent")
 			o.DryRun, _ = cmd.Flags().GetBool("dry-run")
+			if structuredFormat(cmd) {
+				o.Dry = newDryRun(cmd)
+			}
 			o.Yes, _ = cmd.Flags().GetBool("yes")
 			o.Force, _ = cmd.Flags().GetBool("force")
 			o.IgnoreMissing, _ = cmd.Flags().GetBool("ignore-missing")
@@ -127,6 +133,9 @@ func (a *App) runUnlearnCtx(ctx context.Context, o unlearnOptions) error {
 		errs = append(errs, a.notInstalledError(rt, p, scope, root))
 	}
 	if len(groups) == 0 {
+		if o.Dry != nil && len(errs) == 0 {
+			return o.Dry.render()
+		}
 		return errors.Join(errs...)
 	}
 	if !o.DryRun && !o.Yes && globNames > 1 {
@@ -152,7 +161,11 @@ func (a *App) runUnlearnCtx(ctx context.Context, o unlearnOptions) error {
 	for _, g := range groups {
 		if o.DryRun {
 			for _, r := range g.recs {
-				a.printlnf("would remove %s %s", g.name, r.InstallPath)
+				if o.Dry != nil {
+					o.Dry.add("remove", "skill:"+g.name, r.InstallPath, true)
+				} else {
+					a.printlnf("would remove %s %s", g.name, r.InstallPath)
+				}
 			}
 			continue
 		}
@@ -164,6 +177,9 @@ func (a *App) runUnlearnCtx(ctx context.Context, o unlearnOptions) error {
 		for _, f := range res.Failures {
 			errs = append(errs, f.Err)
 		}
+	}
+	if o.Dry != nil && len(errs) == 0 {
+		return o.Dry.render()
 	}
 	return errors.Join(errs...)
 }

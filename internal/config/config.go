@@ -270,6 +270,19 @@ type writeTarget struct {
 // target without an existing project config falls back to the detected
 // project root, else cwd.
 func resolveConfigPath(cwd, target string) (writeTarget, error) {
+	wt, err := planConfigPath(cwd, target)
+	if err != nil {
+		return writeTarget{}, err
+	}
+	if err := adoptLegacy(wt.path); err != nil {
+		return writeTarget{}, err
+	}
+	return wt, nil
+}
+
+// planConfigPath is resolveConfigPath without the legacy adoption: it
+// names the file a mutation would land in and touches nothing.
+func planConfigPath(cwd, target string) (writeTarget, error) {
 	opts := layerOptions(cwd)
 	var wt writeTarget
 	switch target {
@@ -296,10 +309,49 @@ func resolveConfigPath(cwd, target string) (writeTarget, error) {
 	default:
 		return writeTarget{}, errors.New(`target must be "user" or "project"`)
 	}
-	if err := adoptLegacy(wt.path); err != nil {
-		return writeTarget{}, err
-	}
 	return wt, nil
+}
+
+// ConfigPathFor is the config file a mutation of target ("user" or
+// "project") would write. Nothing is created or changed.
+func ConfigPathFor(cwd, target string) (string, error) {
+	wt, err := planConfigPath(cwd, target)
+	if err != nil {
+		return "", err
+	}
+	return wt.path, nil
+}
+
+// MatchRepositories is how many repository entries RemoveRepository would
+// remove for selector from the target's config, and the file it would
+// write. Nothing is created or changed; a legacy config.json that has not
+// been adopted yet is read in place of the missing config.yaml.
+func MatchRepositories(cwd, target, selector string) (string, int, error) {
+	if selector == "" {
+		return "", 0, errors.New("selector cannot be empty")
+	}
+	wt, err := planConfigPath(cwd, target)
+	if err != nil {
+		return "", 0, err
+	}
+	read := wt.path
+	if !fileExists(read) {
+		legacy := filepath.Join(filepath.Dir(read), strings.TrimSuffix(filepath.Base(read), ".yaml")+".json")
+		if fileExists(legacy) {
+			read = legacy
+		}
+	}
+	cfg, _, err := loadLayer(read)
+	if err != nil {
+		return "", 0, err
+	}
+	n := 0
+	for _, r := range cfg.Repositories {
+		if r.Name == selector || r.URL == selector {
+			n++
+		}
+	}
+	return wt.path, n, nil
 }
 
 // adoptLegacy writes canonical from the config.json beside it when only

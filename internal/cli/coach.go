@@ -35,6 +35,8 @@ type coachHireOptions struct {
 	Force       bool
 	GateTimeout time.Duration
 	Insecure    bool
+	// Dry is the plan of a --dry-run; nil for a real run.
+	Dry *dryRun
 }
 
 type manifestInfo struct {
@@ -250,6 +252,9 @@ func (a *App) runCoachHire(ctx context.Context, opts coachHireOptions, ref strin
 		emitFail(ctx, "resolve", ref)
 		return err
 	}
+	if opts.Dry != nil {
+		return a.planCoachHire(opts, ref, local, isLocal, cands)
+	}
 
 	selected := ""
 	info := manifestInfo{}
@@ -312,6 +317,51 @@ func (a *App) runCoachHire(ctx context.Context, opts coachHireOptions, ref strin
 		return nil
 	}
 	return a.runUpdateCtx(ctx)
+}
+
+// planCoachHire is `coach hire --dry-run`. A manifest on disk is read, as
+// a real run would; a remote one is not fetched, so its name and the URL
+// that answers are the plan's best reading and a warning says so. The
+// judgement gate is not taken.
+func (a *App) planCoachHire(opts coachHireOptions, ref, local string, isLocal bool, cands []string) error {
+	d := opts.Dry
+	selected := cands[0]
+	info := manifestInfo{}
+	if isLocal {
+		mi, err := tryFetchManifestInfo(context.Background(), local)
+		switch {
+		case err == nil:
+			info = mi
+		case !opts.Force:
+			return fmt.Errorf("could not read/validate manifest (last error: %v); use --force", err)
+		}
+	} else {
+		d.warn("remote manifest not fetched: the coach name and the URL that answers are settled when run")
+	}
+	name := strings.TrimSpace(opts.Name)
+	if name == "" {
+		name = info.Name
+	}
+	if name == "" {
+		nameFrom := ref
+		if isLocal {
+			nameFrom = local
+		}
+		name = deriveSourceName(nameFrom)
+	}
+	target := "project"
+	if opts.Global {
+		target = "user"
+	}
+	cfgPath, err := config.ConfigPathFor(a.CWD, target)
+	if err != nil {
+		return err
+	}
+	d.add("add", "coach:"+name, fmt.Sprintf("%s in %s", selected, cfgPath), true)
+	if !opts.NoUpdate {
+		d.add("write", "registry-index", "gym update after hiring", true)
+	}
+	return d.render()
 }
 
 // gateCoachHire publishes gym.coach.repository.hire_requested and
@@ -476,7 +526,7 @@ func scoreSuffix(cache *judge.Cache, repoURL string) string {
 	return fmt.Sprintf(" score=%d/100 (%s)", j.Score, j.Verdict)
 }
 
-func (a *App) runCoachDismiss(global bool, noUpdate bool, selector string) error {
+func (a *App) runCoachDismiss(global bool, noUpdate bool, selector string, dry *dryRun) error {
 	selector = strings.TrimSpace(selector)
 	if selector == "" {
 		return errors.New("coach dismiss requires exactly one selector (name or url)")
@@ -484,6 +534,19 @@ func (a *App) runCoachDismiss(global bool, noUpdate bool, selector string) error
 	target := "project"
 	if global {
 		target = "user"
+	}
+	if dry != nil {
+		cfgPath, n, err := config.MatchRepositories(a.CWD, target, selector)
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			dry.add("remove", "coach:"+selector, fmt.Sprintf("%d entry(ies) from %s", n, cfgPath), true)
+			if !noUpdate {
+				dry.add("write", "registry-index", "gym update after dismissing", true)
+			}
+		}
+		return dry.render()
 	}
 
 	cfgPath, removed, err := config.RemoveRepository(a.CWD, target, selector)

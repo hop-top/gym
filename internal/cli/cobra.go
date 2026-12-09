@@ -217,7 +217,12 @@ func (a *App) updateCobra() *cobra.Command {
 		Use:   "update",
 		Short: "Refresh local registry index",
 		Args:  cobra.NoArgs,
-		RunE:  func(cmd *cobra.Command, _ []string) error { return a.runUpdateCtx(cmd.Context()) },
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if d := newDryRun(cmd); d != nil {
+				return a.planUpdate(d)
+			}
+			return a.runUpdateCtx(cmd.Context())
+		},
 	}
 }
 
@@ -268,7 +273,7 @@ func (a *App) trainCobra(vp *viper.Viper) *cobra.Command {
 			recursive, _ := cmd.Flags().GetBool("recursive")
 			depth, _ := cmd.Flags().GetInt("depth")
 			frozen, _ := cmd.Flags().GetBool("frozen")
-			return a.runTrainOpts(cmd.Context(), trainOpts{NoGlobal: noGlobal, Patterns: args, Recursive: recursive, Depth: depth, Frozen: frozen})
+			return a.runTrainOpts(cmd.Context(), trainOpts{NoGlobal: noGlobal, Patterns: args, Recursive: recursive, Depth: depth, Frozen: frozen, Dry: newDryRun(cmd)})
 		},
 	}
 	addDirFlag(c)
@@ -330,6 +335,7 @@ func (a *App) coachCobra() *cobra.Command {
 				Force:       force,
 				GateTimeout: gateTimeout,
 				Insecure:    insecure,
+				Dry:         newDryRun(cmd),
 			}, ref)
 		},
 	}
@@ -355,7 +361,7 @@ func (a *App) coachCobra() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			global, _ := cmd.Flags().GetBool("global")
 			noUpdate, _ := cmd.Flags().GetBool("no-update")
-			return a.runCoachDismiss(global, noUpdate, args[0])
+			return a.runCoachDismiss(global, noUpdate, args[0], newDryRun(cmd))
 		},
 	}
 	dismiss.Flags().BoolP("global", "g", false, "dismiss from global (user) config")
@@ -380,7 +386,7 @@ func (a *App) pathsCobra() *cobra.Command {
 			pathVal, _ := cmd.Flags().GetString("path")
 			target, _ := cmd.Flags().GetString("target")
 			name, _ := cmd.Flags().GetString("name")
-			return a.runPathsAdd(scope, pathVal, name, target)
+			return a.runPathsAdd(scope, pathVal, name, target, newDryRun(cmd))
 		},
 	}
 	add.Flags().String("name", "", "path alias name")
